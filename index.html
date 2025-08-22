@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Accessible Home Control System</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js"></script>
+  <style>
+    body {
+      margin: 0;
+      font-family: "Segoe UI", sans-serif;
+      background: #0d0d0d;
+      color: #fff;
+      text-align: center;
+    }
+    header {
+      padding: 2rem;
+      background: linear-gradient(90deg, #00f2fe, #4facfe);
+      color: black;
+      font-weight: bold;
+    }
+    header h1 {
+      font-size: 2.2rem;
+      margin: 0;
+    }
+    header p {
+      margin-top: .5rem;
+      font-size: 1.1rem;
+    }
+    #output_canvas {
+      border: 2px solid #00f2fe;
+      border-radius: 15px;
+      margin: 1rem auto;
+      display: block;
+      width: 640px;
+      height: 480px;
+    }
+    .controls {
+      display: flex;
+      justify-content: center;
+      gap: 2rem;
+      margin-top: 1rem;
+    }
+    .device {
+      background: #1a1a1a;
+      border-radius: 20px;
+      padding: 1rem 2rem;
+      width: 200px;
+      box-shadow: 0 0 20px rgba(0, 242, 254, 0.6);
+    }
+    .device i {
+      font-size: 3rem;
+      margin-bottom: .5rem;
+      display: block;
+    }
+    .on {
+      color: yellow;
+      text-shadow: 0 0 20px yellow;
+    }
+    .fan-on {
+      animation: spin 1s linear infinite;
+      color: #4facfe;
+      text-shadow: 0 0 20px #4facfe;
+    }
+    @keyframes spin {
+      100% { transform: rotate(360deg); }
+    }
+    .instructions {
+      background: #111;
+      padding: 1rem;
+      margin: 2rem auto;
+      width: 70%;
+      border-radius: 15px;
+      box-shadow: 0 0 15px rgba(79,172,254,0.7);
+    }
+    .instructions h2 {
+      color: #4facfe;
+    }
+    .instructions ul {
+      list-style: none;
+      padding: 0;
+    }
+    .instructions li {
+      margin: .5rem 0;
+      font-size: 1rem;
+    }
+    footer {
+      margin-top: 2rem;
+      padding: 1rem;
+      background: #111;
+      color: #aaa;
+      font-size: 0.9rem;
+    }
+    button {
+      background: #4facfe;
+      border: none;
+      padding: .5rem 1rem;
+      border-radius: 10px;
+      margin-top: .5rem;
+      cursor: pointer;
+      font-weight: bold;
+      transition: .3s;
+    }
+    button:hover {
+      background: #00f2fe;
+      color: black;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Accessible Home Control System</h1>
+    <p>Smart Living for Differently-Abled Individuals</p>
+  </header>
+
+  <video id="input_video" autoplay playsinline style="display:none;"></video>
+  <canvas id="output_canvas" width="640" height="480"></canvas>
+
+  <div class="controls">
+    <div class="device" id="light-card">
+      <i id="light-icon" class="fa-solid fa-lightbulb"></i>
+      <p>Light: <span id="light-status">OFF</span></p>
+    </div>
+    <div class="device" id="fan-card">
+      <i id="fan-icon" class="fa-solid fa-fan"></i>
+      <p>Fan: <span id="fan-status">OFF</span></p>
+    </div>
+  </div>
+
+  <button onclick="toggleDemo()">Demo Mode</button>
+  <button onclick="startVoice()">Enable Voice Control 🎤</button>
+
+  <div class="instructions">
+    <h2>How to Control</h2>
+    <ul>
+      <li>👁 Blink once → Toggle Light</li>
+      <li>✋ Hand gesture (open palm) → Toggle Fan</li>
+      <li>🎤 Say “Light On/Off” or “Fan On/Off” → Voice control</li>
+    </ul>
+  </div>
+
+  <footer>
+    <p>Project Expo 2025 | Tarunika (EEE) | Accessible IoT Smart Home</p>
+  </footer>
+
+<script>
+  let lightOn = false;
+  let fanOn = false;
+  let blinkCounter = 0;
+  const BLINK_EAR_THRESHOLD = 0.25;
+  const BLINK_FRAMES = 2;
+  
+  const lightIcon = document.getElementById("light-icon");
+  const fanIcon = document.getElementById("fan-icon");
+  const lightStatus = document.getElementById("light-status");
+  const fanStatus = document.getElementById("fan-status");
+
+  function updateUI() {
+    lightIcon.className = "fa-solid fa-lightbulb " + (lightOn ? "on" : "");
+    lightStatus.textContent = lightOn ? "ON" : "OFF";
+    fanIcon.className = "fa-solid fa-fan " + (fanOn ? "fan-on" : "");
+    fanStatus.textContent = fanOn ? "ON" : "OFF";
+  }
+  function toggleLight(){ lightOn = !lightOn; updateUI(); }
+  function toggleFan(){ fanOn = !fanOn; updateUI(); }
+
+  function toggleDemo() {
+    setInterval(() => { toggleLight(); }, 3000);
+    setInterval(() => { toggleFan(); }, 5000);
+  }
+
+  function startVoice(){
+    const recognition = new(window.SpeechRecognition || window.webkitSpeechRecognition)();
+    recognition.lang = "en-US";
+    recognition.onresult = (e)=>{
+      const cmd = e.results[0][0].transcript.toLowerCase();
+      if(cmd.includes("light on")) lightOn=true;
+      if(cmd.includes("light off")) lightOn=false;
+      if(cmd.includes("fan on")) fanOn=true;
+      if(cmd.includes("fan off")) fanOn=false;
+      if(cmd.includes("toggle light")) toggleLight();
+      if(cmd.includes("toggle fan")) toggleFan();
+      updateUI();
+    };
+    recognition.start();
+  }
+
+  // --- MediaPipe Hands ---
+  const videoElement = document.getElementById('input_video');
+  const canvasElement = document.getElementById('output_canvas');
+  const canvasCtx = canvasElement.getContext('2d');
+
+  const hands = new Hands({locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`});
+  hands.setOptions({maxNumHands: 1, minDetectionConfidence: 0.7, minTrackingConfidence: 0.7});
+  hands.onResults(results => {
+    canvasCtx.save();
+    canvasCtx.clearRect(0,0,canvasElement.width,canvasElement.height);
+    canvasCtx.drawImage(results.image,0,0,canvasElement.width,canvasElement.height);
+    if(results.multiHandLandmarks && results.multiHandLandmarks.length>0){
+      toggleFan();
+    }
+    canvasCtx.restore();
+  });
+
+  // --- MediaPipe FaceMesh ---
+  const faceMesh = new FaceMesh({locateFile: (file)=>`https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${file}`});
+  faceMesh.setOptions({maxNumFaces:1,minDetectionConfidence:0.5,minTrackingConfidence:0.5});
+  faceMesh.onResults(results=>{
+    if(results.multiFaceLandmarks && results.multiFaceLandmarks.length>0){
+      const lm = results.multiFaceLandmarks[0];
+      let leftEAR = calcEAR(lm[159],lm[145],lm[133],lm[173]);
+      if(leftEAR < BLINK_EAR_THRESHOLD){ blinkCounter++; }
+      else { if(blinkCounter>=BLINK_FRAMES){ toggleLight(); } blinkCounter=0; }
+    }
+  });
+
+  function calcEAR(top,bottom,left,right){
+    const vDist = Math.hypot(top.x-bottom.x, top.y-bottom.y);
+    const hDist = Math.hypot(left.x-right.x, left.y-right.y);
+    return vDist/hDist;
+  }
+
+  const camera = new Camera(videoElement, {
+    onFrame: async ()=>{
+      await hands.send({image:videoElement});
+      await faceMesh.send({image:videoElement});
+    },
+    width: 640, height: 480
+  });
+  camera.start();
+
+  updateUI();
+</script>
+</body>
+</html>
